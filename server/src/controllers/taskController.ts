@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import mongoose from 'mongoose'
 import Task from '../models/Task.js'
+import Comment from '../models/Comment.js'
 import Project from '../models/Project.js'
 import { canAssignTask, validateTaskFields } from '../utils/taskValidation.js'
 
@@ -285,6 +286,7 @@ export async function deleteTask(req: Request, res: Response) {
             })
         }
 
+        await Comment.deleteMany({ task: taskId })
         await Task.findByIdAndDelete(taskId)
 
         return res.status(200).json({

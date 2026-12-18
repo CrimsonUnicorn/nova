@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express'
 import Project from '../models/Project.js'
 import User from '../models/User.js'
+import Task from '../models/Task.js'
+import Comment from '../models/Comment.js'
 import mongoose from 'mongoose'
 
 export async function createProject(
@@ -212,7 +214,7 @@ export async function deleteProject(
       })
     }
 
-    const project = await Project.findOneAndDelete({
+    const project = await Project.findOne({
       _id: id,
       owner: req.userId,
     })
@@ -221,6 +223,17 @@ export async function deleteProject(
       return res.status(404).json({
         message: 'Project not found',
       })
+    }
+
+    // Keep the project available for retry if dependent cleanup fails.
+    const tasks = await Task.find({ project: id }).select('_id')
+    if (tasks.length > 0) {
+      await Comment.deleteMany({ task: { $in: tasks.map((task) => task._id) } })
+    }
+    await Task.deleteMany({ project: id })
+    const deleted = await Project.findOneAndDelete({ _id: id, owner: req.userId })
+    if (!deleted) {
+      return res.status(404).json({ message: 'Project not found' })
     }
 
     return res.status(200).json({
@@ -369,9 +382,8 @@ export async function removeProjectMember(
       return
     }
 
-    const memberExists = project.members.some(
-      (member) => member.toString() === userId,
-    )
+    const normalizedUserId = new mongoose.Types.ObjectId(userId as string).toString()
+    const memberExists = project.members.some((member) => member.toString() === normalizedUserId)
 
     if (!memberExists) {
       res.status(404).json({
@@ -380,11 +392,12 @@ export async function removeProjectMember(
       return
     }
 
-    project.members = project.members.filter(
-      (member) => member.toString() !== userId,
+    // Clear assignments before removing membership so failed cleanup can be retried.
+    await Task.updateMany({ project: id, assignedTo: normalizedUserId }, { $unset: { assignedTo: 1 } })
+    await Project.updateOne(
+      { _id: id, owner: req.userId },
+      { $pull: { members: normalizedUserId } },
     )
-
-    await project.save()
 
     res.status(200).json({
       message: 'Project member removed successfully',
