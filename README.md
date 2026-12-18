@@ -1,204 +1,142 @@
 # NOVA
 
-NOVA is a full-stack team productivity platform for managing projects, tasks, team members, collaboration, and project progress.
+A full-stack team workspace for organizing projects, assigning tasks, collaborating with teammates, and tracking delivery progress in one place.
+
+**[Explore the live demo →](https://nova-lac-five.vercel.app/)**
+
+Built with React, TypeScript, Express, and MongoDB.
+
+## Product preview
+
+![NOVA dashboard in light mode showing project totals, task completion, and project progress](docs/screenshots/dashboard.png)
+
+*Dashboard with a sample workspace.*
+
+![NOVA task details in dark mode showing status, priority, due date, and team comments](docs/screenshots/task-details.png)
+
+*Task collaboration and dark mode with sample data.*
 
 ## Features
 
-* User registration and login
-* JWT-based authentication
-* Protected application routes
-* Project creation and management
-* Project details and progress tracking
-* Project team members
-* Task creation and management
-* Task status updates
-* Task comments and collaboration
-* Project progress calculation
-* User profile
-* Role-based permissions for project/task actions
-* Responsive dark-themed interface
+- **Project management** — Create projects, view shared workspaces, and track task completion.
+- **Task management** — Create and assign tasks, set priorities and deadlines, and update their status.
+- **Team collaboration** — Search for teammates, manage project membership, and discuss tasks through comments.
+- **Dashboard** — See project totals, completed tasks, and progress for each project.
+- **Role-based permissions** — Project owners manage membership, task assignments, and deletion. Members can view shared projects and collaborate on tasks and comments.
+- **Authentication** — Register, log in, restore sessions, and access protected routes with JWT-based authentication.
+- **Responsive interface** — Light and dark themes, keyboard-accessible controls, loading skeletons, and responsive layouts.
 
-## Tech Stack
+## Tech stack
 
-### Frontend
+| Layer | Technology |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router |
+| Backend | Node.js, Express, TypeScript |
+| Database | MongoDB, Mongoose |
+| Authentication | JSON Web Tokens (JWT), bcrypt |
+| Testing | Playwright, Node.js test runner |
+| Deployment | Vercel (frontend), Render (backend) |
 
-* React
-* TypeScript
-* Vite
-* Tailwind CSS
-* React Router
+## Architecture
 
-### Backend
-
-* Node.js
-* Express
-* TypeScript
-* MongoDB
-* Mongoose
-* JWT authentication
-
-## Project Structure
+The React client communicates with the Express API over HTTP. Mongoose handles MongoDB persistence, while JWT middleware verifies Bearer tokens on protected API routes.
 
 ```text
-NOVA/
-├── client/          # React + Vite frontend
-└── server/          # Node.js + Express backend
+React + Vite  <-->  Express REST API  <-->  MongoDB
 ```
 
-## Getting Started
+```text
+nova/
+├── client/       # React frontend and browser regression tests
+├── server/       # Express API, data models, and controller tests
+└── docs/         # Product screenshots
+```
 
-### Prerequisites
+## Getting started
 
-Make sure you have:
+**Prerequisites** — Node.js 24, npm, and a MongoDB connection.
 
-* Node.js installed
-* npm installed
-* A MongoDB database
-
-### 1. Clone the repository
+### 1. Install dependencies
 
 ```bash
-git clone <your-repository-url>
-cd NOVA
+git clone https://github.com/CrimsonUnicorn/nova.git
+cd nova
+
+npm ci --prefix client
+npm ci --prefix server
 ```
 
-### 2. Install frontend dependencies
+### 2. Configure environment variables
 
-```bash
-cd client
-npm install
-```
+Create `server/.env` using `server/.env.example` as a reference.
 
-### 3. Install backend dependencies
-
-```bash
-cd ../server
-npm install
-```
-
-## Environment Variables
-
-### Server
-
-Create a `.env` file inside `server/`:
-
-```env
+```dotenv
 PORT=5000
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
+CLIENT_URL=http://localhost:5173
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_secret_key
 ```
 
-Use your actual environment variable names if your server currently uses different names.
+Create `client/.env` using `client/.env.example`.
 
-### Client
-
-If the frontend needs to point to a separately deployed backend, create:
-
-```text
-client/.env
+```dotenv
+VITE_API_URL=
 ```
 
-with:
+Leave `VITE_API_URL` empty in local development to use the Vite proxy to the backend on port 5000. For the deployed frontend, set it to the public backend origin.
 
-```env
-VITE_API_URL=your_backend_url
-```
+Keep database connection strings and JWT secrets in environment variables.
 
-For local development, this should point to your local backend if required.
+### 3. Run locally
 
-**Do not commit `.env` files or secret values to Git.**
-
-## Running Locally
-
-### Start the backend
-
-From `server/`:
+Start the API in one terminal.
 
 ```bash
-npm run dev
+npm --prefix server run dev
 ```
 
-### Start the frontend
-
-From `client/`:
+Start the frontend in another terminal.
 
 ```bash
-npm run dev
+npm --prefix client run dev
 ```
 
-The frontend and backend will run separately during development.
+Open [http://localhost:5173](http://localhost:5173) and register an account to start using the workspace.
 
-## Production Builds
+## Testing and code quality
 
-### Frontend
+The project includes **22 passing regression tests** (11 browser tests and 11 backend controller tests), covering login redirects, stale session responses, permissions, task progress, date handling, member search, input validation, and dependent-record cleanup.
+
+Run the backend tests.
+
+```bash
+npm --prefix server test
+```
+
+Install the Chromium test browser and run the frontend tests.
 
 ```bash
 cd client
-npm run build
+npx playwright install --with-deps chromium
+npm test
+npm run lint
 ```
 
-### Backend
+From the repository root, verify production builds.
 
 ```bash
-cd server
-npm run build
+npm --prefix client run build
+npm --prefix server run build
 ```
 
-Both projects should build successfully before deployment.
-
-## Authentication
-
-NOVA uses JWT-based authentication.
-
-After login, the authentication token is stored on the client and sent with authenticated API requests. Protected routes require a valid authenticated session.
-
-## Main Application Areas
-
-### Dashboard
-
-Provides an overview of projects, total tasks, completed tasks, and project progress.
-
-### Projects
-
-Allows users to create projects and view their existing projects.
-
-### Project Details
-
-Provides project information, team members, tasks, task creation, and project progress.
-
-### Task Details
-
-Provides detailed task information, status management, and comments for collaboration.
-
-### Profile
-
-Displays the authenticated user's account information and provides a logout action.
-
-## API
-
-The backend exposes REST API endpoints for:
-
-* Authentication
-* Users
-* Projects
-* Project members
-* Tasks
-* Comments
-* Project progress
-* Health checks
-
-All protected endpoints require authentication.
+The regression tests use mocked API responses and database models so they can run independently of production data.
 
 ## Deployment
 
-The application is designed to be deployed as two services:
+- **Frontend (Vercel)** — Use `client` as the project root, `npm run build` as the build command, and `dist` as the output directory. Configure `VITE_API_URL` with the backend origin.
+- **Backend (Render)** — Use `server` as the service root, `npm ci && npm run build` as the build command, and `npm start` as the start command. Configure `MONGODB_URI`, `JWT_SECRET`, and `CLIENT_URL`.
+- **Database (MongoDB)** — Supply the backend with its MongoDB connection string.
 
-* **Frontend:** Vercel
-* **Backend:** Render
-* **Database:** MongoDB
+Vercel's SPA rewrite configuration supports direct navigation to client routes.
 
-Production environment variables should be configured through the respective deployment platforms rather than committed to the repository.
-
-## Project Status
-
-NOVA is ready for final deployment and production testing.
+**[Launch NOVA →](https://nova-lac-five.vercel.app/)**
