@@ -12,9 +12,15 @@ import {
   type Comment,
 } from '../services/commentService'
 import { useAuth } from '../context/AuthContext'
+import { formatDueDate } from '../utils/dates'
 
 function TaskDetails() {
   const { id } = useParams()
+  if (!id) return <PageTitle title="Task not found" />
+  return <TaskDetailsContent key={id} id={id} />
+}
+
+function TaskDetailsContent({ id }: { id: string }) {
   const { user } = useAuth()
 
   const [task, setTask] = useState<Task | null>(null)
@@ -23,7 +29,7 @@ function TaskDetails() {
 
   const [comments, setComments] = useState<Comment[]>([])
   const [commentError, setCommentError] = useState('')
-  const [commentsLoading, setCommentsLoading] = useState(false)
+  const [commentsLoading, setCommentsLoading] = useState(true)
   const [commentContent, setCommentContent] = useState('')
   const [commentSubmitting, setCommentSubmitting] = useState(false)
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(
@@ -31,57 +37,23 @@ function TaskDetails() {
   )
 
   useEffect(() => {
-    if (!id) {
-      setError('Task ID is missing')
-      setLoading(false)
-      return
-    }
+    let active = true
 
-    const taskId = id
+    getTaskById(id)
+      .then((task) => { if (active) setTask(task) })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load task')
+      })
+      .finally(() => { if (active) setLoading(false) })
 
-    async function loadTask() {
-      try {
-        const data = await getTaskById(taskId)
-        setTask(data)
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to load task',
-        )
-      } finally {
-        setLoading(false)
-      }
-    }
+    getTaskComments(id)
+      .then((comments) => { if (active) setComments(comments) })
+      .catch((err: unknown) => {
+        if (active) setCommentError(err instanceof Error ? err.message : 'Failed to load comments')
+      })
+      .finally(() => { if (active) setCommentsLoading(false) })
 
-    void loadTask()
-  }, [id])
-
-  useEffect(() => {
-    if (!id) return
-
-    const taskId = id
-
-    async function loadComments() {
-      try {
-        setCommentsLoading(true)
-        setCommentError('')
-
-        const data = await getTaskComments(taskId)
-
-        setComments(data)
-      } catch (err) {
-        setCommentError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to load comments',
-        )
-      } finally {
-        setCommentsLoading(false)
-      }
-    }
-
-    void loadComments()
+    return () => { active = false }
   }, [id])
 
   async function handleAddComment(
@@ -89,7 +61,7 @@ function TaskDetails() {
   ) {
     event.preventDefault()
 
-    if (!id) return
+    if (commentsLoading || commentSubmitting) return
 
     const trimmedComment = commentContent.trim()
 
@@ -242,7 +214,7 @@ function TaskDetails() {
 
               <p className="mt-2 text-ink">
                 {task.dueDate
-                  ? new Date(task.dueDate).toLocaleDateString()
+                  ? formatDueDate(task.dueDate)
                   : 'No due date'}
               </p>
             </div>
@@ -310,7 +282,7 @@ function TaskDetails() {
             <button
               type="submit"
               disabled={
-                commentSubmitting || !commentContent.trim()
+                commentsLoading || commentSubmitting || !commentContent.trim()
               }
               className="button-primary"
             >

@@ -1,6 +1,6 @@
 import ProgressBar from '../components/ProgressBar'
 import Skeleton from '../components/Skeleton'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import PageTitle from '../components/PageTitle'
 import Card from '../components/Card'
@@ -26,10 +26,8 @@ import {
   updateTask,
   type Task,
 } from '../services/taskService'
-import {
-  getProjectProgress,
-  type ProjectProgress,
-} from '../services/projectProgressService'
+import { useAuth } from '../context/AuthContext'
+import { formatDueDate, localCalendarDate } from '../utils/dates'
 
 interface Project {
   _id: string
@@ -42,18 +40,26 @@ interface Project {
 
 function ProjectDetails() {
   const { id } = useParams()
+  if (!id) return <PageTitle title="Project not found" />
+  return <ProjectDetailsContent key={id} id={id} />
+}
+
+function ProjectDetailsContent({ id }: { id: string }) {
   const navigate = useNavigate()
+  const { user } = useAuth()
 
   const [project, setProject] = useState<Project | null>(null)
   const [loading, setLoading] = useState(true)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
 
   const [members, setMembers] = useState<ProjectMember[]>([])
   const [userId, setUserId] = useState('')
   const [userSearch, setUserSearch] = useState('')
   const [userResults, setUserResults] = useState<SearchUser[]>([])
   const [searchingUsers, setSearchingUsers] = useState(false)
+  const searchRevision = useRef(0)
 
   const [memberError, setMemberError] = useState('')
   const [memberLoading, setMemberLoading] = useState(false)
@@ -61,7 +67,7 @@ function ProjectDetails() {
 
   const [tasks, setTasks] = useState<Task[]>([])
   const [taskError, setTaskError] = useState('')
-  const [tasksLoading, setTasksLoading] = useState(false)
+  const [tasksLoading, setTasksLoading] = useState(true)
 
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDescription, setTaskDescription] = useState('')
@@ -90,101 +96,31 @@ function ProjectDetails() {
     message: string
   } | null>(null)
 
-  const [progress, setProgress] = useState<ProjectProgress | null>(
-    null,
-  )
-  const [progressLoading, setProgressLoading] = useState(true)
-  const [progressError, setProgressError] = useState('')
-
   useEffect(() => {
-    async function loadProject() {
-      if (!id) {
-        setError('Project ID is missing')
-        setLoading(false)
-        return
-      }
+    let active = true
 
-      try {
-        const data = await apiRequest<{ project: Project }>(
-          `/api/projects/${id}`,
-        )
+    apiRequest<{ project: Project }>(`/api/projects/${id}`)
+      .then(({ project }) => { if (active) setProject(project) })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load project')
+      })
+      .finally(() => { if (active) setLoading(false) })
 
-        setProject(data.project)
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to load project',
-        )
-      } finally {
-        setLoading(false)
-      }
-    }
+    getProjectMembers(id)
+      .then((members) => { if (active) setMembers(members) })
+      .catch((err: unknown) => {
+        if (active) setMemberError(err instanceof Error ? err.message : 'Failed to load project members')
+      })
+      .finally(() => { if (active) setMembersLoading(false) })
 
-    void loadProject()
-  }, [id])
+    getProjectTasks(id)
+      .then((tasks) => { if (active) setTasks(tasks) })
+      .catch((err: unknown) => {
+        if (active) setTaskError(err instanceof Error ? err.message : 'Failed to load project tasks')
+      })
+      .finally(() => { if (active) setTasksLoading(false) })
 
-  useEffect(() => {
-    if (!id) return
-
-    const projectId = id
-
-    async function loadMembers() {
-      try {
-        setMembersLoading(true)
-        setMemberError('')
-
-        const data = await getProjectMembers(projectId)
-
-        setMembers(data)
-      } catch (err) {
-        setMemberError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to load project members',
-        )
-      } finally {
-        setMembersLoading(false)
-      }
-    }
-
-    void loadMembers()
-  }, [id])
-
-  useEffect(() => {
-    if (!id) return
-
-    void refreshTasks(id)
-  }, [id])
-
-  useEffect(() => {
-    if (!id) {
-      setProgressLoading(false)
-      return
-    }
-
-    const projectId = id
-
-    async function loadProgress() {
-      try {
-        setProgressLoading(true)
-        setProgressError('')
-
-        const data = await getProjectProgress(projectId)
-
-        setProgress(data)
-      } catch (err) {
-        setProgressError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to load project progress',
-        )
-      } finally {
-        setProgressLoading(false)
-      }
-    }
-
-    void loadProgress()
+    return () => { active = false }
   }, [id])
 
   async function handleDelete() {
@@ -198,7 +134,7 @@ function ProjectDetails() {
 
     try {
       setDeleting(true)
-      setError('')
+      setDeleteError('')
 
       await apiRequest(`/api/projects/${id}`, {
         method: 'DELETE',
@@ -206,7 +142,7 @@ function ProjectDetails() {
 
       navigate('/projects')
     } catch (err) {
-      setError(
+      setDeleteError(
         err instanceof Error
           ? err.message
           : 'Failed to delete project',
@@ -216,36 +152,24 @@ function ProjectDetails() {
   }
 
   async function handleUserSearch(value: string) {
+    const revision = ++searchRevision.current
     setUserSearch(value)
     setUserId('')
+    setUserResults([])
+    setMemberError('')
+    setSearchingUsers(Boolean(value.trim()))
 
-    if (!value.trim()) {
-      setUserResults([])
-      return
-    }
+    if (!value.trim()) return
 
     try {
-      setSearchingUsers(true)
-      setMemberError('')
-
       const results = await searchUsers(value.trim())
-
-      const filteredResults = results.filter(
-        (user) =>
-          user.id !== project?.owner &&
-          !members.some((member) => member._id === user.id),
-      )
-
-      setUserResults(filteredResults)
+      if (revision === searchRevision.current) setUserResults(results)
     } catch (error) {
-      setMemberError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to search users',
-      )
-      setUserResults([])
+      if (revision === searchRevision.current) {
+        setMemberError(error instanceof Error ? error.message : 'Failed to search users')
+      }
     } finally {
-      setSearchingUsers(false)
+      if (revision === searchRevision.current) setSearchingUsers(false)
     }
   }
 
@@ -257,6 +181,8 @@ function ProjectDetails() {
     if (!id || !userId.trim()) return
 
     try {
+      ++searchRevision.current
+      setSearchingUsers(false)
       setMemberLoading(true)
       setMemberError('')
 
@@ -289,6 +215,7 @@ function ProjectDetails() {
     if (!confirmed) return
 
     try {
+      setMemberLoading(true)
       setMemberError('')
 
       await removeProjectMember(id, userId)
@@ -296,12 +223,15 @@ function ProjectDetails() {
       const updatedMembers = await getProjectMembers(id)
 
       setMembers(updatedMembers)
+      setTasks((current) => current.map((task) => task.assignedTo === userId ? { ...task, assignedTo: undefined } : task))
     } catch (err) {
       setMemberError(
         err instanceof Error
           ? err.message
           : 'Failed to remove project member',
       )
+    } finally {
+      setMemberLoading(false)
     }
   }
 
@@ -329,7 +259,7 @@ function ProjectDetails() {
   ) {
     event.preventDefault()
 
-    if (!id) return
+    if (tasksLoading || taskError || creatingTask) return
 
     const trimmedTitle = taskTitle.trim()
 
@@ -338,23 +268,16 @@ function ProjectDetails() {
       return
     }
 
-    if (taskDueDate) {
-      const selectedDate = new Date(taskDueDate)
-      const today = new Date()
-
-      today.setHours(0, 0, 0, 0)
-
-      if (selectedDate < today) {
-        setCreateTaskError('Due date cannot be in the past.')
-        return
-      }
+    if (taskDueDate && taskDueDate < localCalendarDate()) {
+      setCreateTaskError('Due date cannot be in the past.')
+      return
     }
 
     try {
       setCreatingTask(true)
       setCreateTaskError('')
 
-      await createTask({
+      const createdTask = await createTask({
         title: trimmedTitle,
         description: taskDescription || undefined,
         priority: taskPriority,
@@ -367,7 +290,7 @@ function ProjectDetails() {
       setTaskPriority('medium')
       setTaskDueDate('')
 
-      await refreshTasks(id)
+      setTasks((current) => [createdTask, ...current.filter((task) => task._id !== createdTask._id)])
     } catch (err) {
       setCreateTaskError(
         err instanceof Error
@@ -398,10 +321,6 @@ function ProjectDetails() {
         ),
       )
 
-      if (id) {
-        const progressData = await getProjectProgress(id)
-        setProgress(progressData)
-      }
     } catch (err) {
       setUpdateTaskError({
         taskId,
@@ -419,13 +338,12 @@ function ProjectDetails() {
     taskId: string,
     memberId: string,
   ) {
-    if (!memberId) return
 
     try {
       setAssigningTaskId(taskId)
       setAssignTaskError(null)
 
-      const updatedTask = await assignTask(taskId, memberId)
+      const updatedTask = await assignTask(taskId, memberId || null)
 
       setTasks((currentTasks) =>
         currentTasks.map((task) =>
@@ -458,6 +376,13 @@ function ProjectDetails() {
   const todoTasks = tasks.filter(
     (task) => task.status === 'todo',
   ).length
+
+  const progress = totalTasks === 0 ? 0 : Math.round(completedTasks / totalTasks * 100)
+  const isOwner = project?.owner === user?.id
+  const visibleUserResults = userResults.filter(
+    (result) => result.id !== project?.owner && !members.some((member) => member._id === result.id),
+  )
+  const taskMutationPending = Boolean(updatingTaskId || assigningTaskId)
 
   if (loading) {
     return (
@@ -528,20 +453,17 @@ function ProjectDetails() {
               Back to Projects
             </Link>
 
-            <Button
-              type="button"
-              variant="danger"
-              disabled={deleting}
-              onClick={handleDelete}
-            >
-              {deleting ? 'Deleting...' : 'Delete Project'}
-            </Button>
+            {isOwner && (
+              <Button type="button" variant="danger" disabled={deleting} onClick={handleDelete}>
+                {deleting ? 'Deleting...' : 'Delete Project'}
+              </Button>
+            )}
           </div>
         </div>
 
-        {error && (
+        {deleteError && (
           <p className="mt-5 rounded-lg border border-error-line bg-error-soft p-3 text-sm text-error">
-            {error}
+            {deleteError}
           </p>
         )}
       </Card>
@@ -559,29 +481,29 @@ function ProjectDetails() {
             </p>
           </div>
 
-          {!progressLoading && progress && (
+          {!tasksLoading && !taskError && (
             <span className="text-2xl font-semibold text-ink">
-              {progress.progress}%
+              {progress}%
             </span>
           )}
         </div>
 
-        {progressLoading ? (
+        {tasksLoading ? (
           <Skeleton label="Loading progress..." className="mt-4" rows={3} />
-        ) : progressError ? (
+        ) : taskError ? (
           <p className="mt-4 rounded-lg border border-error-line bg-error-soft p-3 text-sm text-error">
-            {progressError}
+            {taskError}
           </p>
-        ) : progress ? (
+        ) : (
           <div className="mt-4">
-            <ProgressBar label={`${project.name} progress`} progress={progress.progress} completedTasks={progress.completedTasks} totalTasks={progress.totalTasks} />
+            <ProgressBar label={`${project.name} progress`} progress={progress} completedTasks={completedTasks} totalTasks={totalTasks} />
 
             <p className="mt-2 text-sm text-muted">
-              {progress.completedTasks} of {progress.totalTasks} tasks
+              {completedTasks} of {totalTasks} tasks
               completed
             </p>
           </div>
-        ) : null}
+        )}
       </div>
 
       {/* Task statistics */}
@@ -636,68 +558,73 @@ function ProjectDetails() {
             </h2>
 
             <p className="mt-1 text-sm text-muted">
-              Add users to collaborate on this project.
+              {isOwner ? 'Add users to collaborate on this project.' : 'People collaborating on this project.'}
             </p>
           </div>
 
-          <form
-            onSubmit={handleAddMember}
-            className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row"
-          >
-            <div className="relative min-w-0 flex-1">
-              <input
-                type="text"
-                aria-label="Search team members by name or email"
-                value={userSearch}
-                onChange={(event) =>
-                  void handleUserSearch(event.target.value)
-                }
-                placeholder="Search by name or email..."
-                className="field"
-              />
-
-              {userSearch.trim() && !userId && (
-                <div className="relative z-20 mt-2 max-h-60 w-full overflow-y-auto rounded-lg sm:absolute border border-line bg-surface shadow-popover">
-                  {searchingUsers ? (
-                    <Skeleton label="Searching..." className="px-4 py-3" rows={3} />
-                  ) : userResults.length === 0 ? (
-                    <p className="px-4 py-3 text-sm text-muted">
-                      No users found.
-                    </p>
-                  ) : (
-                    userResults.map((user) => (
-                      <button
-                        key={user.id}
-                        type="button"
-                        onClick={() => {
-                          setUserId(user.id)
-                          setUserSearch(user.name)
-                          setUserResults([])
-                        }}
-                        className="block w-full border-b border-line px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-subtle"
-                      >
-                        <p className="text-sm font-medium text-ink">
-                          {user.name}
-                        </p>
-
-                        <p className="mt-1 text-xs text-muted">
-                          {user.email}
-                        </p>
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-
-            <Button
-              type="submit"
-              disabled={memberLoading || !userId}
-              className="sm:min-w-[120px]"
+          {isOwner && (
+            <form
+              onSubmit={handleAddMember}
+              className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row"
             >
-              {memberLoading ? 'Adding...' : 'Add Member'}
-            </Button>
-          </form>
+              <div className="relative min-w-0 flex-1">
+                <input
+                  type="text"
+                  aria-label="Search team members by name or email"
+                  value={userSearch}
+                  disabled={memberLoading}
+                  onChange={(event) =>
+                    void handleUserSearch(event.target.value)
+                  }
+                  placeholder="Search by name or email..."
+                  className="field"
+                />
+
+                {userSearch.trim() && !userId && (
+                  <div className="relative z-20 mt-2 max-h-60 w-full overflow-y-auto rounded-lg sm:absolute border border-line bg-surface shadow-popover">
+                    {searchingUsers ? (
+                      <Skeleton label="Searching..." className="px-4 py-3" rows={3} />
+                    ) : visibleUserResults.length === 0 ? (
+                      <p className="px-4 py-3 text-sm text-muted">
+                        No users found.
+                      </p>
+                    ) : (
+                      visibleUserResults.map((user) => (
+                        <button
+                          key={user.id}
+                          type="button"
+                          onClick={() => {
+                            ++searchRevision.current
+                            setSearchingUsers(false)
+                            setUserId(user.id)
+                            setUserSearch(user.name)
+                            setUserResults([])
+                          }}
+                          className="block w-full border-b border-line px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-subtle"
+                        >
+                          <p className="text-sm font-medium text-ink">
+                            {user.name}
+                          </p>
+
+                          <p className="mt-1 text-xs text-muted">
+                            {user.email}
+                          </p>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                disabled={memberLoading || !userId || membersLoading}
+                className="sm:min-w-[120px]"
+              >
+                {memberLoading ? 'Adding...' : 'Add Member'}
+              </Button>
+            </form>
+          )}
 
           {memberError && (
             <p className="mt-3 rounded-lg border border-error-line bg-error-soft p-3 text-sm text-error">
@@ -730,13 +657,11 @@ function ProjectDetails() {
                     </p>
                   </div>
 
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={() => handleRemoveMember(member._id)}
-                  >
-                    Remove
-                  </Button>
+                  {isOwner && (
+                    <Button type="button" variant="danger" disabled={memberLoading || taskMutationPending || tasksLoading} onClick={() => handleRemoveMember(member._id)}>
+                      Remove
+                    </Button>
+                  )}
                 </div>
               ))
             )}
@@ -830,7 +755,7 @@ function ProjectDetails() {
               </div>
             </div>
 
-            <Button type="submit" disabled={creatingTask}>
+            <Button type="submit" disabled={creatingTask || tasksLoading || Boolean(taskError)}>
               {creatingTask ? 'Creating...' : 'Create Task'}
             </Button>
           </form>
@@ -913,7 +838,7 @@ function ProjectDetails() {
                   <select
                     aria-label={`Status for ${task.title}`}
                     value={task.status}
-                    disabled={updatingTaskId === task._id}
+                    disabled={taskMutationPending || memberLoading}
                     onChange={(event) =>
                       void handleUpdateTask(task._id, {
                         status: event.target.value as
@@ -934,7 +859,7 @@ function ProjectDetails() {
                   <select
                     aria-label={`Priority for ${task.title}`}
                     value={task.priority}
-                    disabled={updatingTaskId === task._id}
+                    disabled={taskMutationPending || memberLoading}
                     onChange={(event) =>
                       void handleUpdateTask(task._id, {
                         priority: event.target.value as
@@ -953,14 +878,14 @@ function ProjectDetails() {
                   {task.dueDate && (
                     <span className="rounded-lg bg-surface px-3 py-2 text-xs text-muted">
                       Due:{' '}
-                      {new Date(task.dueDate).toLocaleDateString()}
+                      {formatDueDate(task.dueDate)}
                     </span>
                   )}
 
                   <select
                     aria-label={`Assignee for ${task.title}`}
                     value={task.assignedTo || ''}
-                    disabled={assigningTaskId === task._id}
+                    disabled={!isOwner || membersLoading || memberLoading || taskMutationPending}
                     onChange={(event) =>
                       void handleAssignTask(
                         task._id,
@@ -969,7 +894,11 @@ function ProjectDetails() {
                     }
                     className="field w-auto max-w-full py-2 text-xs"
                   >
-                    <option value="">Assign to...</option>
+                    <option value="">Unassigned</option>
+
+                    {task.assignedTo && !members.some((member) => member._id === task.assignedTo) && (
+                      <option value={task.assignedTo}>Former member</option>
+                    )}
 
                     {members.map((member) => (
                       <option key={member._id} value={member._id}>

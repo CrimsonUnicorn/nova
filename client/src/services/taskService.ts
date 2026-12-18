@@ -82,7 +82,7 @@ export async function deleteTask(taskId: string): Promise<void> {
 
 export async function assignTask(
   taskId: string,
-  userId: string,
+  userId: string | null,
 ): Promise<Task> {
   const response = await apiRequest<{ task: Task }>(
     `/api/tasks/${taskId}/assign`,

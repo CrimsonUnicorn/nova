@@ -24,11 +24,12 @@ export async function apiRequest<T>(
 
     try {
       data = await response.json()
-    } catch {
+    } catch (cause) {
       throw new Error(
         response.ok
           ? 'Invalid response from server'
           : `Server error: ${response.status}`,
+        { cause },
       )
     }
 
@@ -43,6 +44,7 @@ export async function apiRequest<T>(
     if (err instanceof TypeError) {
       throw new Error(
         'Unable to connect to the server. Please try again.',
+        { cause: err },
       )
     }
 

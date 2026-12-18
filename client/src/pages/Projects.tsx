@@ -25,44 +25,42 @@ function Projects() {
   const [error, setError] = useState('')
   const [createError, setCreateError] = useState('')
 
-  async function loadProjects() {
-    try {
-      setError('')
-
-      const data = await apiRequest<{ projects: Project[] }>(
-        '/api/projects',
-      )
-
-      setProjects(data.projects)
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to load projects',
-      )
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [loadVersion, setLoadVersion] = useState(0)
 
   useEffect(() => {
-    void loadProjects()
-  }, [])
+    let active = true
+
+    apiRequest<{ projects: Project[] }>('/api/projects')
+      .then(({ projects }) => {
+        if (active) {
+          setProjects(projects)
+          setError('')
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load projects')
+      })
+      .finally(() => { if (active) setLoading(false) })
+
+    return () => { active = false }
+  }, [loadVersion])
 
   async function handleCreateProject(
     event: React.SyntheticEvent<HTMLFormElement>,
   ) {
     event.preventDefault()
 
+    if (loading || creating) return
+
     const trimmedName = name.trim()
 
     if (!trimmedName) {
-      setError('Project name is required')
+      setCreateError('Project name is required')
       return
     }
 
     if (trimmedName.length > 100) {
-      setError('Project name must be 100 characters or less')
+      setCreateError('Project name must be 100 characters or less')
       return
     }
 
@@ -171,7 +169,7 @@ function Projects() {
               </div>
             )}
 
-            <Button type="submit" disabled={creating}>
+            <Button type="submit" disabled={creating || loading}>
               {creating ? 'Creating...' : 'Create Project'}
             </Button>
           </form>
@@ -186,7 +184,7 @@ function Projects() {
                 type="button"
                 onClick={() => {
                   setLoading(true)
-                  void loadProjects()
+                  setLoadVersion((version) => version + 1)
                 }}
                 disabled={loading}
                 className="mt-2 text-sm font-medium text-error underline transition-colors hover:text-error-hover"
