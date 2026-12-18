@@ -1,9 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
-
-interface JwtPayload {
-  userId: string
-}
+import mongoose from 'mongoose'
 
 declare global {
   namespace Express {
@@ -43,7 +40,11 @@ export function authMiddleware(
       })
     }
 
-    const decoded = jwt.verify(token, jwtSecret) as JwtPayload
+    const decoded = jwt.verify(token, jwtSecret)
+
+    if (typeof decoded === 'string' || typeof decoded.userId !== 'string' || !mongoose.isObjectIdOrHexString(decoded.userId)) {
+      return res.status(401).json({ message: 'Invalid or expired token' })
+    }
 
     req.userId = decoded.userId
 

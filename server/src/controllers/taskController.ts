@@ -2,24 +2,12 @@ import type { Request, Response } from 'express'
 import mongoose from 'mongoose'
 import Task from '../models/Task.js'
 import Project from '../models/Project.js'
-
-async function getAuthorizedProject(
-    projectId: mongoose.Types.ObjectId,
-    userId: string,
-) {
-    return Project.findOne({
-        _id: projectId,
-        $or: [
-            { owner: userId },
-            { members: userId },
-        ],
-    })
-}
+import { canAssignTask, validateTaskFields } from '../utils/taskValidation.js'
 
 export async function createTask(req: Request, res: Response) {
     try {
         const { title, description, status, priority, project, assignedTo, dueDate } =
-            req.body
+            req.body ?? {}
 
 
         if (!req.userId) {
@@ -28,17 +16,20 @@ export async function createTask(req: Request, res: Response) {
             })
         }
 
-        if (!title || !project) {
+        if (typeof title !== 'string' || !title.trim() || !project) {
             return res.status(400).json({
                 message: 'Title and project are required',
             })
         }
 
-        if (!mongoose.Types.ObjectId.isValid(project)) {
+        if (typeof project !== 'string' || !mongoose.isObjectIdOrHexString(project)) {
             return res.status(400).json({
                 message: 'Invalid project ID',
             })
         }
+
+        const validationError = validateTaskFields(req.body ?? {}, true)
+        if (validationError) return res.status(400).json({ message: validationError })
 
         const existingProject = await Project.findOne({
             _id: project,
@@ -54,14 +45,19 @@ export async function createTask(req: Request, res: Response) {
             })
         }
 
+        if (assignedTo != null) {
+            const assignmentError = canAssignTask(existingProject, req.userId, assignedTo)
+            if (assignmentError) return res.status(assignmentError.status).json({ message: assignmentError.message })
+        }
+
         const task = await Task.create({
-            title,
-            description,
+            title: title.trim(),
+            description: description ?? undefined,
             status,
             priority,
             project,
-            assignedTo,
-            dueDate,
+            assignedTo: assignedTo ?? undefined,
+            dueDate: dueDate || undefined,
         })
 
         return res.status(201).json({
@@ -89,7 +85,7 @@ export async function getProjectTasks(req: Request, res: Response) {
                 message: 'Unauthorized',
             })
         }
-        if (!projectId || !mongoose.Types.ObjectId.isValid(projectId)) {
+        if (!projectId || !mongoose.isObjectIdOrHexString(projectId)) {
             return res.status(400).json({
                 message: 'Invalid project ID',
             })
@@ -133,7 +129,7 @@ export async function getTaskById(req: Request, res: Response) {
             })
         }
 
-        if (!taskId || !mongoose.Types.ObjectId.isValid(taskId)) {
+        if (!taskId || !mongoose.isObjectIdOrHexString(taskId)) {
             return res.status(400).json({
                 message: 'Invalid task ID',
             })
@@ -186,7 +182,7 @@ export async function updateTask(req: Request, res: Response) {
             priority,
             assignedTo,
             dueDate,
-        } = req.body
+        } = req.body ?? {}
 
         if (!req.userId) {
             return res.status(401).json({
@@ -194,7 +190,7 @@ export async function updateTask(req: Request, res: Response) {
             })
         }
 
-        if (!taskId || !mongoose.Types.ObjectId.isValid(taskId)) {
+        if (!taskId || !mongoose.isObjectIdOrHexString(taskId)) {
             return res.status(400).json({
                 message: 'Invalid task ID',
             })
@@ -222,56 +218,20 @@ export async function updateTask(req: Request, res: Response) {
             })
         }
 
-        if (title !== undefined) {
-            if (!title.trim()) {
-                return res.status(400).json({
-                    message: 'Title cannot be empty',
-                })
-            }
-
-            task.title = title.trim()
-        }
-
-        if (description !== undefined) {
-            task.description = description
-        }
-
-        if (status !== undefined) {
-            if (!['todo', 'in-progress', 'completed'].includes(status)) {
-                return res.status(400).json({
-                    message: 'Invalid status',
-                })
-            }
-
-            task.status = status
-        }
-
-        if (priority !== undefined) {
-            if (!['low', 'medium', 'high'].includes(priority)) {
-                return res.status(400).json({
-                    message: 'Invalid priority',
-                })
-            }
-
-            task.priority = priority
-        }
+        const validationError = validateTaskFields(req.body ?? {})
+        if (validationError) return res.status(400).json({ message: validationError })
 
         if (assignedTo !== undefined) {
-            if (
-                assignedTo !== null &&
-                !mongoose.Types.ObjectId.isValid(assignedTo)
-            ) {
-                return res.status(400).json({
-                    message: 'Invalid assigned user ID',
-                })
-            }
-
-            task.assignedTo = assignedTo || undefined
+            const assignmentError = canAssignTask(project, req.userId, assignedTo)
+            if (assignmentError) return res.status(assignmentError.status).json({ message: assignmentError.message })
+            task.assignedTo = assignedTo === null ? undefined : new mongoose.Types.ObjectId(assignedTo)
         }
 
-        if (dueDate !== undefined) {
-            task.dueDate = dueDate || undefined
-        }
+        if (title !== undefined) task.title = title.trim()
+        if (description !== undefined) task.description = description ?? undefined
+        if (status !== undefined) task.status = status
+        if (priority !== undefined) task.priority = priority
+        if (dueDate !== undefined) task.dueDate = dueDate || undefined
 
         await task.save()
 
@@ -300,7 +260,7 @@ export async function deleteTask(req: Request, res: Response) {
             })
         }
 
-        if (!taskId || !mongoose.Types.ObjectId.isValid(taskId)) {
+        if (!taskId || !mongoose.isObjectIdOrHexString(taskId)) {
             return res.status(400).json({
                 message: 'Invalid task ID',
             })
@@ -344,7 +304,7 @@ export async function assignTask(req: Request, res: Response) {
             ? req.params.id[0]
             : req.params.id
 
-        const { userId } = req.body
+        const { userId } = req.body ?? {}
 
         if (!req.userId) {
             return res.status(401).json({
@@ -352,13 +312,13 @@ export async function assignTask(req: Request, res: Response) {
             })
         }
 
-        if (!taskId || !mongoose.Types.ObjectId.isValid(taskId)) {
+        if (!taskId || !mongoose.isObjectIdOrHexString(taskId)) {
             return res.status(400).json({
                 message: 'Invalid task ID',
             })
         }
 
-        if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+        if (userId !== null && (typeof userId !== 'string' || !mongoose.isObjectIdOrHexString(userId))) {
             return res.status(400).json({
                 message: 'Invalid user ID',
             })
@@ -383,17 +343,10 @@ export async function assignTask(req: Request, res: Response) {
             })
         }
 
-        const isMember = project.members.some(
-            (memberId) => memberId.toString() === userId,
-        )
+        const assignmentError = canAssignTask(project, req.userId, userId)
+        if (assignmentError) return res.status(assignmentError.status).json({ message: assignmentError.message })
 
-        if (!isMember) {
-            return res.status(400).json({
-                message: 'User is not a member of this project',
-            })
-        }
-
-        task.assignedTo = new mongoose.Types.ObjectId(userId)
+        task.assignedTo = userId === null ? undefined : new mongoose.Types.ObjectId(userId)
 
         await task.save()
 

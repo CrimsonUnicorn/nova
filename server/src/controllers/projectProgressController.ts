@@ -10,6 +10,9 @@ export async function getProjectProgress(
 ) {
     try {
         const userId = req.userId
+        if (!userId) {
+            return res.status(401).json({ message: 'Authentication required' })
+        }
 
         const projectId = Array.isArray(req.params.projectId)
             ? req.params.projectId[0]

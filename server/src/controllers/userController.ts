@@ -25,10 +25,12 @@ export async function searchUsers(
       return
     }
 
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
     const users = await User.find({
       $or: [
-        { name: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } },
+        { name: { $regex: escapedSearch, $options: 'i' } },
+        { email: { $regex: escapedSearch, $options: 'i' } },
       ],
     })
       .select('_id name email')

@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 import Project from '../models/Project.js'
+import User from '../models/User.js'
 import mongoose from 'mongoose'
 
 export async function createProject(
@@ -7,12 +8,19 @@ export async function createProject(
     res: Response,
 ) {
     try {
-        const { name, description } = req.body
+        const { name, description } = req.body ?? {}
 
         if (!name || typeof name !== 'string' || !name.trim()) {
             return res.status(400).json({
                 message: 'Project name is required',
             })
+        }
+
+        if (name.trim().length > 100) {
+            return res.status(400).json({ message: 'Project name must be 100 characters or less' })
+        }
+        if (description !== undefined && description !== null && typeof description !== 'string') {
+            return res.status(400).json({ message: 'Invalid project description' })
         }
 
         if (!req.userId) {
@@ -55,7 +63,7 @@ export async function getProjects(
         }
 
         const projects = await Project.find({
-            owner: req.userId,
+            $or: [{ owner: req.userId }, { members: req.userId }],
         }).sort({ createdAt: -1 })
 
         return res.status(200).json({
@@ -83,7 +91,7 @@ export async function getProjectById(
 
     const { id } = req.params
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       return res.status(400).json({
         message: 'Invalid project ID',
       })
@@ -91,7 +99,7 @@ export async function getProjectById(
 
     const project = await Project.findOne({
       _id: id,
-      owner: req.userId,
+      $or: [{ owner: req.userId }, { members: req.userId }],
     })
 
     if (!project) {
@@ -124,9 +132,9 @@ export async function updateProject(
     }
 
     const { id } = req.params
-    const { name, description } = req.body
+    const { name, description } = req.body ?? {}
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       return res.status(400).json({
         message: 'Invalid project ID',
       })
@@ -139,6 +147,13 @@ export async function updateProject(
       return res.status(400).json({
         message: 'Project name cannot be empty',
       })
+    }
+
+    if (typeof name === 'string' && name.trim().length > 100) {
+      return res.status(400).json({ message: 'Project name must be 100 characters or less' })
+    }
+    if (description !== undefined && description !== null && typeof description !== 'string') {
+      return res.status(400).json({ message: 'Invalid project description' })
     }
 
     const project = await Project.findOne({
@@ -191,7 +206,7 @@ export async function deleteProject(
 
     const { id } = req.params
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       return res.status(400).json({
         message: 'Invalid project ID',
       })
@@ -226,14 +241,14 @@ export async function addProjectMember(
 ): Promise<void> {
   try {
     const { id } = req.params
-    const { userId } = req.body
+    const { userId } = req.body ?? {}
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       res.status(400).json({ message: 'Invalid project ID' })
       return
     }
 
-    if (!mongoose.isValidObjectId(userId)) {
+    if (typeof userId !== 'string' || !mongoose.isObjectIdOrHexString(userId)) {
       res.status(400).json({ message: 'Invalid user ID' })
       return
     }
@@ -252,23 +267,36 @@ export async function addProjectMember(
       res.status(404).json({ message: 'Project not found' })
       return
     }
-    
-    if (req.userId === userId) {
-  res.status(400).json({
-    message: 'Project owner cannot be added as a member',
-  })
-  return
-}
 
-    if (project.members.some((member) => member.toString() === userId)) {
+    const normalizedUserId = new mongoose.Types.ObjectId(userId).toString()
+
+    if (project.owner.toString() === normalizedUserId) {
+      res.status(400).json({ message: 'Project owner cannot be added as a member' })
+      return
+    }
+
+    if (project.members.some((member) => member.toString() === normalizedUserId)) {
       res.status(400).json({ message: 'User is already a project member' })
       return
     }
 
-    project.members.push(new mongoose.Types.ObjectId(userId))
-    await project.save()
+    if (!await User.exists({ _id: normalizedUserId })) {
+      res.status(404).json({ message: 'User not found' })
+      return
+    }
 
-    res.status(200).json(project)
+    const updatedProject = await Project.findOneAndUpdate(
+      { _id: id, owner: req.userId, members: { $ne: normalizedUserId } },
+      { $addToSet: { members: normalizedUserId } },
+      { new: true },
+    )
+
+    if (!updatedProject) {
+      res.status(400).json({ message: 'User could not be added to this project' })
+      return
+    }
+
+    res.status(200).json(updatedProject)
   } catch (error) {
     console.error('Add project member error:', error)
     res.status(500).json({ message: 'Server error' })
@@ -282,7 +310,7 @@ export async function getProjectMembers(
   try {
     const { id } = req.params
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       res.status(400).json({ message: 'Invalid project ID' })
       return
     }
@@ -294,7 +322,7 @@ export async function getProjectMembers(
 
     const project = await Project.findOne({
       _id: id,
-      owner: req.userId,
+      $or: [{ owner: req.userId }, { members: req.userId }],
     }).populate('members', 'name email')
 
     if (!project) {
@@ -316,12 +344,12 @@ export async function removeProjectMember(
   try {
     const { id, userId } = req.params
 
-    if (!mongoose.isValidObjectId(id)) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       res.status(400).json({ message: 'Invalid project ID' })
       return
     }
 
-    if (!mongoose.isValidObjectId(userId)) {
+    if (!mongoose.isObjectIdOrHexString(userId)) {
       res.status(400).json({ message: 'Invalid user ID' })
       return
     }

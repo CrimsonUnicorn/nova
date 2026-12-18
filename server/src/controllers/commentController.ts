@@ -27,9 +27,9 @@ export async function createComment(
       })
     }
 
-    const { content } = req.body
+    const { content } = req.body ?? {}
 
-    if (!content || !content.trim()) {
+    if (typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({
         message: 'Comment content is required',
       })
