@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
+import Skeleton from './Skeleton'
 import { useAuth } from '../context/AuthContext'
 
 function ProtectedRoute() {
@@ -8,8 +9,8 @@ function ProtectedRoute() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950">
-        <p className="text-sm text-gray-400">Loading...</p>
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
+        <Skeleton label="Loading workspace..." className="w-64" rows={3} />
       </div>
     )
   }

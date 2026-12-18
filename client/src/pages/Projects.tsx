@@ -1,3 +1,4 @@
+import Skeleton from '../components/Skeleton'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -102,171 +103,172 @@ function Projects() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto max-w-6xl">
       <PageTitle
         title="Projects"
         description="Manage your projects and track their progress."
       />
 
-      <Card>
-        <div>
-          <h2 className="text-lg font-semibold text-gray-100">
-            Create Project
-          </h2>
-
-          <p className="mt-1 text-sm text-gray-400">
-            Start a new workspace for your team.
-          </p>
-        </div>
-
-        <form
-          onSubmit={handleCreateProject}
-          className="mt-6 space-y-5"
-        >
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <Card>
           <div>
-            <label
-              htmlFor="project-name"
-              className="mb-2 block text-sm font-medium text-gray-300"
-            >
-              Name
-            </label>
+            <h2 className="text-lg font-semibold text-ink">
+              Create Project
+            </h2>
 
-            <input
-              id="project-name"
-              type="text"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="e.g. Website Redesign"
-              className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-100 outline-none placeholder:text-gray-600 transition-all duration-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-            />
+            <p className="mt-1 text-sm text-secondary">
+              Start a new workspace for your team.
+            </p>
           </div>
 
-          <div>
-            <label
-              htmlFor="project-description"
-              className="mb-2 block text-sm font-medium text-gray-300"
-            >
-              Description
-            </label>
+          <form
+            onSubmit={handleCreateProject}
+            className="mt-6 space-y-5"
+          >
+            <div>
+              <label
+                htmlFor="project-name"
+                className="mb-2 block text-sm font-medium text-ink"
+              >
+                Name
+              </label>
 
-            <textarea
-              id="project-description"
-              value={description}
-              onChange={(event) =>
-                setDescription(event.target.value)
-              }
-              placeholder="What is this project about?"
-              rows={3}
-              className="w-full resize-none rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-100 outline-none placeholder:text-gray-600 transition-all duration-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
+              <input
+                id="project-name"
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="e.g. Website Redesign"
+                className="field"
+              />
+            </div>
 
-          {createError && (
-            <div className="rounded-lg border border-red-900/50 bg-red-950/40 px-3 py-2.5">
-              <p className="text-sm text-red-300">
-                {createError}
-              </p>
+            <div>
+              <label
+                htmlFor="project-description"
+                className="mb-2 block text-sm font-medium text-ink"
+              >
+                Description
+              </label>
+
+              <textarea
+                id="project-description"
+                value={description}
+                onChange={(event) =>
+                  setDescription(event.target.value)
+                }
+                placeholder="What is this project about?"
+                rows={3}
+                className="field resize-y"
+              />
+            </div>
+
+            {createError && (
+              <div className="rounded-lg border border-error-line bg-error-soft px-3 py-2.5">
+                <p className="text-sm text-error">
+                  {createError}
+                </p>
+              </div>
+            )}
+
+            <Button type="submit" disabled={creating}>
+              {creating ? 'Creating...' : 'Create Project'}
+            </Button>
+          </form>
+        </Card>
+
+        <section className="min-w-0">
+          {error && (
+            <div className="mb-4 rounded-xl border border-error-line bg-error-soft p-4">
+              <p className="text-sm text-error">{error}</p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true)
+                  void loadProjects()
+                }}
+                disabled={loading}
+                className="mt-2 text-sm font-medium text-error underline transition-colors hover:text-error-hover"
+              >
+                {loading ? 'Retrying...' : 'Try again'}
+              </button>
             </div>
           )}
 
-          <Button type="submit" disabled={creating}>
-            {creating ? 'Creating...' : 'Create Project'}
-          </Button>
-        </form>
-      </Card>
+          <div>
+            <div className="mb-4">
+              <h2 className="text-lg font-semibold text-ink">
+                Your Projects
+              </h2>
 
-      {error && (
-        <div className="mt-5 rounded-xl border border-red-900/50 bg-red-950/40 p-4">
-          <p className="text-sm text-red-300">{error}</p>
-
-          <button
-            type="button"
-            onClick={() => {
-              setLoading(true)
-              void loadProjects()
-            }}
-            disabled={loading}
-            className="mt-2 text-sm font-medium text-red-400 underline transition-colors hover:text-red-300 disabled:opacity-50"
-          >
-            {loading ? 'Retrying...' : 'Try again'}
-          </button>
-        </div>
-      )}
-
-      <div className="mt-6">
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-gray-100">
-            Your Projects
-          </h2>
-
-          <p className="mt-1 text-sm text-gray-400">
-            {projects.length} project
-            {projects.length === 1 ? '' : 's'} in your workspace
-          </p>
-        </div>
-
-        {loading && (
-          <Card>
-            <p className="text-sm text-gray-500">
-              Loading projects...
-            </p>
-          </Card>
-        )}
-
-        {!loading && projects.length === 0 && (
-          <Card>
-            <div className="py-6 text-center">
-              <p className="text-sm font-medium text-gray-300">
-                No projects yet
-              </p>
-
-              <p className="mt-1 text-sm text-gray-500">
-                Create your first project above to get started.
+              <p className="mt-1 text-sm text-secondary">
+                {projects.length} project
+                {projects.length === 1 ? '' : 's'} in your workspace
               </p>
             </div>
-          </Card>
-        )}
 
-        {!loading && projects.length > 0 && (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <Card key={project._id}>
-                <Link
-                  to={`/projects/${project._id}`}
-                  className="group block"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-base font-semibold text-gray-200 transition-colors group-hover:text-gray-100">
-                        {project.name}
-                      </h3>
+            {loading && (
+              <Card>
+                <Skeleton label="Loading projects..." rows={3} />
+              </Card>
+            )}
 
-                      <div className="mt-2 h-1 w-10 rounded-full bg-indigo-500 transition-all duration-200 group-hover:w-14" />
-                    </div>
-
-                    <span className="text-gray-600 transition-all duration-200 group-hover:translate-x-1 group-hover:text-indigo-400">
-                      →
-                    </span>
-                  </div>
-
-                  <p className="mt-4 line-clamp-3 text-sm leading-6 text-gray-400">
-                    {project.description ||
-                      'No description provided.'}
+            {!loading && projects.length === 0 && (
+              <Card>
+                <div className="py-6 text-center">
+                  <p className="text-sm font-medium text-ink">
+                    No projects yet
                   </p>
 
-                  <div className="mt-6 border-t border-gray-800/80 pt-4">
-                    <p className="text-xs text-gray-500">
-                      Created{' '}
-                      {new Date(
-                        project.createdAt,
-                      ).toLocaleDateString()}
-                    </p>
-                  </div>
-                </Link>
+                  <p className="mt-1 text-sm text-muted">
+                    Create your first project to get started.
+                  </p>
+                </div>
               </Card>
-            ))}
+            )}
+
+            {!loading && projects.length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {projects.map((project) => (
+                  <Card key={project._id} className="transition-colors hover:border-control">
+                    <Link
+                      to={`/projects/${project._id}`}
+                      className="group block"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-base font-semibold text-ink transition-colors group-hover:text-brand">
+                            {project.name}
+                          </h3>
+                        </div>
+
+                        <span className="text-muted transition-colors duration-200 group-hover:text-brand">
+                          →
+                        </span>
+                      </div>
+
+                      <p className="mt-4 line-clamp-3 text-sm leading-6 text-secondary">
+                        {project.description ||
+                          'No description provided.'}
+                      </p>
+
+                      <div className="mt-6 border-t border-line pt-4">
+                        <p className="text-xs text-muted">
+                          Created{' '}
+                          {new Date(
+                            project.createdAt,
+                          ).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </Link>
+                  </Card>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </section>
+
       </div>
     </div>
   )

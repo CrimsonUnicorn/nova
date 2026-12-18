@@ -1,3 +1,5 @@
+import ProgressBar from '../components/ProgressBar'
+import Skeleton from '../components/Skeleton'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import PageTitle from '../components/PageTitle'
@@ -459,30 +461,28 @@ function ProjectDetails() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl">
-        <p className="text-sm text-gray-500">
-          Loading project...
-        </p>
+      <div className="mx-auto max-w-6xl">
+        <Skeleton label="Loading project..." rows={3} />
       </div>
     )
   }
 
   if (error || !project) {
     return (
-      <div className="mx-auto max-w-7xl">
+      <div className="mx-auto max-w-6xl">
         <PageTitle
           title="Project Details"
           description="View project information."
         />
 
         <Card>
-          <p className="text-sm text-red-400">
+          <p className="text-sm text-error">
             {error || 'Project not found'}
           </p>
 
           <Link
             to="/projects"
-            className="mt-4 inline-block text-sm font-medium text-gray-300 underline hover:text-white"
+            className="mt-4 inline-block text-sm font-medium text-ink underline hover:text-ink"
           >
             Back to Projects
           </Link>
@@ -492,7 +492,7 @@ function ProjectDetails() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto max-w-6xl">
       <PageTitle
         title={project.name}
         description="View project details and manage this project."
@@ -502,15 +502,15 @@ function ProjectDetails() {
       <Card>
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-semibold text-ink">
               Description
             </h2>
 
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-400">
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-secondary">
               {project.description || 'No description provided.'}
             </p>
 
-            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-500">
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted">
               <span>
                 Created{' '}
                 {new Date(project.createdAt).toLocaleDateString()}
@@ -523,11 +523,9 @@ function ProjectDetails() {
             </div>
           </div>
 
-          <div className="flex shrink-0 gap-3">
-            <Link to="/projects">
-              <Button type="button">
-                Back to Projects
-              </Button>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Link to="/projects" className="button-secondary">
+              Back to Projects
             </Link>
 
             <Button
@@ -542,50 +540,43 @@ function ProjectDetails() {
         </div>
 
         {error && (
-          <p className="mt-5 rounded-lg border border-red-900/50 bg-red-950/40 p-3 text-sm text-red-300">
+          <p className="mt-5 rounded-lg border border-error-line bg-error-soft p-3 text-sm text-error">
             {error}
           </p>
         )}
       </Card>
 
       {/* Project progress */}
-      <div className="mt-5 rounded-xl border border-gray-800 bg-gray-900 p-5">
+      <div className="mt-6 rounded-xl border border-line bg-surface p-4 sm:p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-semibold text-ink">
               Project Progress
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted">
               Track completed tasks for this project.
             </p>
           </div>
 
           {!progressLoading && progress && (
-            <span className="text-2xl font-semibold text-white">
+            <span className="text-2xl font-semibold text-ink">
               {progress.progress}%
             </span>
           )}
         </div>
 
         {progressLoading ? (
-          <p className="mt-4 text-sm text-gray-500">
-            Loading progress...
-          </p>
+          <Skeleton label="Loading progress..." className="mt-4" rows={3} />
         ) : progressError ? (
-          <p className="mt-4 rounded-lg border border-red-900/50 bg-red-950/40 p-3 text-sm text-red-300">
+          <p className="mt-4 rounded-lg border border-error-line bg-error-soft p-3 text-sm text-error">
             {progressError}
           </p>
         ) : progress ? (
           <div className="mt-4">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-gray-800">
-              <div
-                className="h-full rounded-full bg-indigo-500 transition-all duration-500"
-                style={{ width: `${progress.progress}%` }}
-              />
-            </div>
+            <ProgressBar label={`${project.name} progress`} progress={progress.progress} completedTasks={progress.completedTasks} totalTasks={progress.totalTasks} />
 
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm text-muted">
               {progress.completedTasks} of {progress.totalTasks} tasks
               completed
             </p>
@@ -593,277 +584,280 @@ function ProjectDetails() {
         ) : null}
       </div>
 
-      {/* Team members */}
-      <Card className="mt-5">
-        <div className="mb-5">
-          <h2 className="text-lg font-semibold text-white">
-            Team Members
-          </h2>
+      {/* Task statistics */}
+      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Card className="transition-colors hover:border-control">
+          <p className="text-sm text-muted">Total Tasks</p>
 
-          <p className="mt-1 text-sm text-gray-500">
-            Add users to collaborate on this project.
-          </p>
-        </div>
+          {tasksLoading ? (
+            <Skeleton label="Loading task count" className="mt-3 w-12" />
+          ) : (
+            <p className="mt-2 text-2xl font-semibold text-ink">{totalTasks}</p>
+          )}
+        </Card>
 
-        <form
-          onSubmit={handleAddMember}
-          className="flex flex-col gap-2 sm:flex-row"
-        >
-          <div className="relative min-w-0 flex-1">
-            <input
-              type="text"
-              value={userSearch}
-              onChange={(event) =>
-                void handleUserSearch(event.target.value)
-              }
-              placeholder="Search by name or email..."
-              className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-200 outline-none placeholder:text-gray-600 transition-colors focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
-            />
+        <Card className="transition-colors hover:border-control">
+          <p className="text-sm text-muted">To Do</p>
 
-            {userSearch.trim() && (
-              <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-lg border border-gray-800 bg-gray-900 shadow-xl">
-                {searchingUsers ? (
-                  <p className="px-4 py-3 text-sm text-gray-500">
-                    Searching...
-                  </p>
-                ) : userResults.length === 0 ? (
-                  <p className="px-4 py-3 text-sm text-gray-500">
-                    No users found.
-                  </p>
-                ) : (
-                  userResults.map((user) => (
-                    <button
-                      key={user.id}
-                      type="button"
-                      onClick={() => {
-                        setUserId(user.id)
-                        setUserSearch(user.name)
-                        setUserResults([])
-                      }}
-                      className="block w-full border-b border-gray-800 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-gray-800"
-                    >
-                      <p className="text-sm font-medium text-gray-200">
-                        {user.name}
-                      </p>
+          {tasksLoading ? (
+            <Skeleton label="Loading task count" className="mt-3 w-12" />
+          ) : (
+            <p className="mt-2 text-2xl font-semibold text-ink">{todoTasks}</p>
+          )}
+        </Card>
 
-                      <p className="mt-1 text-xs text-gray-500">
-                        {user.email}
-                      </p>
-                    </button>
-                  ))
-                )}
+        <Card className="transition-colors hover:border-control">
+          <p className="text-sm text-muted">In Progress</p>
+
+          {tasksLoading ? (
+            <Skeleton label="Loading task count" className="mt-3 w-12" />
+          ) : (
+            <p className="mt-2 text-2xl font-semibold text-brand">{inProgressTasks}</p>
+          )}
+        </Card>
+
+        <Card className="transition-colors hover:border-control">
+          <p className="text-sm text-muted">Completed</p>
+
+          {tasksLoading ? (
+            <Skeleton label="Loading task count" className="mt-3 w-12" />
+          ) : (
+            <p className="mt-2 text-2xl font-semibold text-success">{completedTasks}</p>
+          )}
+        </Card>
+      </div>
+
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+        {/* Team members */}
+        <Card>
+          <div className="mb-5">
+            <h2 className="text-lg font-semibold text-ink">
+              Team Members
+            </h2>
+
+            <p className="mt-1 text-sm text-muted">
+              Add users to collaborate on this project.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleAddMember}
+            className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row"
+          >
+            <div className="relative min-w-0 flex-1">
+              <input
+                type="text"
+                aria-label="Search team members by name or email"
+                value={userSearch}
+                onChange={(event) =>
+                  void handleUserSearch(event.target.value)
+                }
+                placeholder="Search by name or email..."
+                className="field"
+              />
+
+              {userSearch.trim() && !userId && (
+                <div className="relative z-20 mt-2 max-h-60 w-full overflow-y-auto rounded-lg sm:absolute border border-line bg-surface shadow-popover">
+                  {searchingUsers ? (
+                    <Skeleton label="Searching..." className="px-4 py-3" rows={3} />
+                  ) : userResults.length === 0 ? (
+                    <p className="px-4 py-3 text-sm text-muted">
+                      No users found.
+                    </p>
+                  ) : (
+                    userResults.map((user) => (
+                      <button
+                        key={user.id}
+                        type="button"
+                        onClick={() => {
+                          setUserId(user.id)
+                          setUserSearch(user.name)
+                          setUserResults([])
+                        }}
+                        className="block w-full border-b border-line px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-subtle"
+                      >
+                        <p className="text-sm font-medium text-ink">
+                          {user.name}
+                        </p>
+
+                        <p className="mt-1 text-xs text-muted">
+                          {user.email}
+                        </p>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <Button
+              type="submit"
+              disabled={memberLoading || !userId}
+              className="sm:min-w-[120px]"
+            >
+              {memberLoading ? 'Adding...' : 'Add Member'}
+            </Button>
+          </form>
+
+          {memberError && (
+            <p className="mt-3 rounded-lg border border-error-line bg-error-soft p-3 text-sm text-error">
+              {memberError}
+            </p>
+          )}
+
+          <div className="mt-5 space-y-3">
+            {membersLoading ? (
+              <Skeleton label="Loading team members..." rows={3} />
+            ) : members.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-line p-6 text-center">
+                <p className="text-sm text-secondary">
+                  No team members yet.
+                </p>
               </div>
+            ) : (
+              members.map((member) => (
+                <div
+                  key={member._id}
+                  className="flex items-center justify-between gap-4 rounded-lg border border-line bg-canvas p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">
+                      {member.name}
+                    </p>
+
+                    <p className="mt-1 truncate text-sm text-muted">
+                      {member.email}
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="danger"
+                    onClick={() => handleRemoveMember(member._id)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))
             )}
           </div>
+        </Card>
 
-          <Button
-            type="submit"
-            disabled={memberLoading || !userId}
-            className="sm:min-w-[120px]"
+        {/* Create task */}
+        <Card>
+          <div className="mb-5">
+            <h2 className="text-lg font-semibold text-ink">
+              Create Task
+            </h2>
+
+            <p className="mt-1 text-sm text-muted">
+              Add a new task to this project.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleCreateTask}
+            className="space-y-5"
           >
-            {memberLoading ? 'Adding...' : 'Add Member'}
-          </Button>
-        </form>
-
-        {memberError && (
-          <p className="mt-3 rounded-lg border border-red-900/50 bg-red-950/40 p-3 text-sm text-red-300">
-            {memberError}
-          </p>
-        )}
-
-        <div className="mt-5 space-y-3">
-          {membersLoading ? (
-            <p className="text-sm text-gray-500">
-              Loading team members...
-            </p>
-          ) : members.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-gray-800 p-6 text-center">
-              <p className="text-sm text-gray-400">
-                No team members yet.
+            {createTaskError && (
+              <p className="rounded-lg border border-error-line bg-error-soft p-3 text-sm text-error">
+                {createTaskError}
               </p>
-            </div>
-          ) : (
-            members.map((member) => (
-              <div
-                key={member._id}
-                className="flex items-center justify-between gap-4 rounded-lg border border-gray-800 bg-gray-950 p-4"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-200">
-                    {member.name}
-                  </p>
-
-                  <p className="mt-1 truncate text-sm text-gray-500">
-                    {member.email}
-                  </p>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="danger"
-                  onClick={() => handleRemoveMember(member._id)}
-                >
-                  Remove
-                </Button>
-              </div>
-            ))
-          )}
-        </div>
-      </Card>
-
-      {/* Create task */}
-      <Card className="mt-5">
-        <div className="mb-5">
-          <h2 className="text-lg font-semibold text-white">
-            Create Task
-          </h2>
-
-          <p className="mt-1 text-sm text-gray-500">
-            Add a new task to this project.
-          </p>
-        </div>
-
-        <form
-          onSubmit={handleCreateTask}
-          className="space-y-5"
-        >
-          {createTaskError && (
-            <p className="rounded-lg border border-red-900/50 bg-red-950/40 p-3 text-sm text-red-300">
-              {createTaskError}
-            </p>
-          )}
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-300">
-              Title
-            </label>
-
-            <input
-              type="text"
-              value={taskTitle}
-              onChange={(event) => setTaskTitle(event.target.value)}
-              placeholder="Enter task title"
-              required
-              className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-200 outline-none placeholder:text-gray-600 transition-colors focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-300">
-              Description
-            </label>
-
-            <textarea
-              value={taskDescription}
-              onChange={(event) =>
-                setTaskDescription(event.target.value)
-              }
-              placeholder="Enter task description"
-              rows={3}
-              className="w-full resize-none rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-200 outline-none placeholder:text-gray-600 transition-colors focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-300">
-                Priority
-              </label>
-
-              <select
-                value={taskPriority}
-                onChange={(event) =>
-                  setTaskPriority(
-                    event.target.value as
-                      | 'low'
-                      | 'medium'
-                      | 'high',
-                  )
-                }
-                className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-200 outline-none transition-colors focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
-            </div>
+            )}
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-300">
-                Due Date
-              </label>
+              <label htmlFor="taskTitle" className="mb-2 block text-sm font-medium text-ink">Title</label>
 
               <input
-                type="date"
-                value={taskDueDate}
-                onChange={(event) => setTaskDueDate(event.target.value)}
-                className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-200 outline-none placeholder:text-gray-600 transition-colors focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
+                id="taskTitle"
+                type="text"
+                value={taskTitle}
+                onChange={(event) => setTaskTitle(event.target.value)}
+                placeholder="Enter task title"
+                required
+                className="field"
               />
             </div>
-          </div>
 
-          <Button type="submit" disabled={creatingTask}>
-            {creatingTask ? 'Creating...' : 'Create Task'}
-          </Button>
-        </form>
-      </Card>
+            <div>
+              <label htmlFor="taskDescription" className="mb-2 block text-sm font-medium text-ink">Description</label>
 
-      {/* Task statistics */}
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-5">
-          <p className="text-sm text-gray-500">Total Tasks</p>
+              <textarea
+                id="taskDescription"
+                value={taskDescription}
+                onChange={(event) =>
+                  setTaskDescription(event.target.value)
+                }
+                placeholder="Enter task description"
+                rows={3}
+                className="field resize-y"
+              />
+            </div>
 
-          <p className="mt-2 text-2xl font-semibold text-white">
-            {totalTasks}
-          </p>
-        </Card>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="taskPriority" className="mb-2 block text-sm font-medium text-ink">Priority</label>
 
-        <Card className="p-5">
-          <p className="text-sm text-gray-500">To Do</p>
+                <select
+                  id="taskPriority"
+                  value={taskPriority}
+                  onChange={(event) =>
+                    setTaskPriority(
+                      event.target.value as
+                        | 'low'
+                        | 'medium'
+                        | 'high',
+                    )
+                  }
+                  className="field"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
 
-          <p className="mt-2 text-2xl font-semibold text-white">
-            {todoTasks}
-          </p>
-        </Card>
+              <div>
+                <label htmlFor="taskDueDate" className="mb-2 block text-sm font-medium text-ink">Due Date</label>
 
-        <Card className="p-5">
-          <p className="text-sm text-gray-500">In Progress</p>
+                <input
+                  id="taskDueDate"
+                  type="date"
+                  value={taskDueDate}
+                  onChange={(event) => setTaskDueDate(event.target.value)}
+                  className="field"
+                />
+              </div>
+            </div>
 
-          <p className="mt-2 text-2xl font-semibold text-indigo-400">
-            {inProgressTasks}
-          </p>
-        </Card>
-
-        <Card className="p-5">
-          <p className="text-sm text-gray-500">Completed</p>
-
-          <p className="mt-2 text-2xl font-semibold text-emerald-400">
-            {completedTasks}
-          </p>
+            <Button type="submit" disabled={creatingTask}>
+              {creatingTask ? 'Creating...' : 'Create Task'}
+            </Button>
+          </form>
         </Card>
       </div>
 
       {/* Tasks list */}
-      <Card className="mt-5">
+      <Card className="mt-6">
         <div className="mb-5 flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-semibold text-white">
+            <h2 className="text-xl font-semibold text-ink">
               Tasks
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted">
               Manage tasks and track their progress.
             </p>
           </div>
 
-          <span className="shrink-0 rounded-full bg-gray-800 px-3 py-1 text-xs font-medium text-gray-400">
+          <span className="shrink-0 rounded-full bg-subtle px-3 py-1 text-xs font-medium text-secondary">
             {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
           </span>
         </div>
 
         {taskError && (
-          <div className="mb-4 rounded-lg border border-red-900/50 bg-red-950/40 p-3">
-            <p className="text-sm text-red-300">
+          <div className="mb-4 rounded-lg border border-error-line bg-error-soft p-3">
+            <p className="text-sm text-error">
               {taskError}
             </p>
 
@@ -875,7 +869,7 @@ function ProjectDetails() {
                 }
               }}
               disabled={tasksLoading}
-              className="mt-2 text-sm font-medium text-red-400 underline transition-colors hover:text-red-300 disabled:opacity-50"
+              className="mt-2 text-sm font-medium text-error underline transition-colors hover:text-error-hover"
             >
               {tasksLoading ? 'Retrying...' : 'Try again'}
             </button>
@@ -883,16 +877,14 @@ function ProjectDetails() {
         )}
 
         {tasksLoading ? (
-          <p className="text-sm text-gray-500">
-            Loading tasks...
-          </p>
+          <Skeleton label="Loading tasks..." rows={3} />
         ) : tasks.length === 0 && !taskError ? (
-          <div className="rounded-lg border border-dashed border-gray-800 p-8 text-center">
-            <p className="text-sm font-medium text-gray-400">
+          <div className="rounded-lg border border-dashed border-line p-8 text-center">
+            <p className="text-sm font-medium text-secondary">
               No tasks yet.
             </p>
 
-            <p className="mt-1 text-xs text-gray-600">
+            <p className="mt-1 text-xs text-muted">
               Create a task above to start working on this project.
             </p>
           </div>
@@ -901,24 +893,25 @@ function ProjectDetails() {
             {tasks.map((task) => (
               <div
                 key={task._id}
-                className="rounded-xl border border-gray-800 bg-gray-950 p-4 transition-colors hover:border-gray-700"
+                className="rounded-xl border border-line bg-canvas p-4 transition-colors hover:border-muted"
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0">
                     <Link to={`/tasks/${task._id}`}>
-                      <h3 className="font-medium text-gray-200 transition-colors hover:text-white">
+                      <h3 className="font-semibold text-ink transition-colors hover:text-brand">
                         {task.title}
                       </h3>
                     </Link>
 
                     {task.description && (
-                      <p className="mt-2 text-sm leading-6 text-gray-500">
+                      <p className="mt-2 text-sm leading-6 text-muted">
                         {task.description}
                       </p>
                     )}
                   </div>
 
                   <select
+                    aria-label={`Status for ${task.title}`}
                     value={task.status}
                     disabled={updatingTaskId === task._id}
                     onChange={(event) =>
@@ -929,7 +922,7 @@ function ProjectDetails() {
                           | 'completed',
                       })
                     }
-                    className="rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-gray-300 outline-none transition-colors focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
+                    className="field w-auto max-w-full py-2 text-xs"
                   >
                     <option value="todo">Todo</option>
                     <option value="in-progress">In Progress</option>
@@ -939,6 +932,7 @@ function ProjectDetails() {
 
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <select
+                    aria-label={`Priority for ${task.title}`}
                     value={task.priority}
                     disabled={updatingTaskId === task._id}
                     onChange={(event) =>
@@ -949,7 +943,7 @@ function ProjectDetails() {
                           | 'high',
                       })
                     }
-                    className="rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-gray-300 outline-none transition-colors focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
+                    className="field w-auto max-w-full py-2 text-xs"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -957,13 +951,14 @@ function ProjectDetails() {
                   </select>
 
                   {task.dueDate && (
-                    <span className="rounded-lg bg-gray-900 px-3 py-2 text-xs text-gray-500">
+                    <span className="rounded-lg bg-surface px-3 py-2 text-xs text-muted">
                       Due:{' '}
                       {new Date(task.dueDate).toLocaleDateString()}
                     </span>
                   )}
 
                   <select
+                    aria-label={`Assignee for ${task.title}`}
                     value={task.assignedTo || ''}
                     disabled={assigningTaskId === task._id}
                     onChange={(event) =>
@@ -972,7 +967,7 @@ function ProjectDetails() {
                         event.target.value,
                       )
                     }
-                    className="rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-gray-300 outline-none transition-colors focus:border-gray-500 focus:ring-1 focus:ring-gray-500"
+                    className="field w-auto max-w-full py-2 text-xs"
                   >
                     <option value="">Assign to...</option>
 
@@ -985,13 +980,13 @@ function ProjectDetails() {
                 </div>
 
                 {updateTaskError?.taskId === task._id && (
-                  <p className="mt-3 rounded-lg border border-red-900/50 bg-red-950/40 p-2 text-xs text-red-300">
+                  <p className="mt-3 rounded-lg border border-error-line bg-error-soft p-2 text-xs text-error">
                     {updateTaskError.message}
                   </p>
                 )}
 
                 {assignTaskError?.taskId === task._id && (
-                  <p className="mt-3 rounded-lg border border-red-900/50 bg-red-950/40 p-2 text-xs text-red-300">
+                  <p className="mt-3 rounded-lg border border-error-line bg-error-soft p-2 text-xs text-error">
                     {assignTaskError.message}
                   </p>
                 )}

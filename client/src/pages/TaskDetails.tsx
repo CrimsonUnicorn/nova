@@ -1,9 +1,9 @@
+import Skeleton from '../components/Skeleton'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import PageTitle from '../components/PageTitle'
 import Card from '../components/Card'
-import Button from '../components/Button'
 import { getTaskById, type Task } from '../services/taskService'
 import {
   getTaskComments,
@@ -155,24 +155,22 @@ function TaskDetails() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl">
-        <p className="text-sm text-gray-500">
-          Loading task...
-        </p>
+      <div className="mx-auto max-w-6xl">
+        <Skeleton label="Loading task..." rows={3} />
       </div>
     )
   }
 
   if (error || !task) {
     return (
-      <div className="mx-auto max-w-7xl">
+      <div className="mx-auto max-w-6xl">
         <PageTitle
           title="Task Details"
           description="View task information."
         />
 
         <Card>
-          <p className="text-sm text-red-300">
+          <p className="text-sm text-error">
             {error || 'Task not found'}
           </p>
 
@@ -180,7 +178,7 @@ function TaskDetails() {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-3 text-sm font-medium text-red-400 underline transition-colors hover:text-red-300"
+              className="mt-3 text-sm font-medium text-error underline transition-colors hover:text-error"
             >
               Try again
             </button>
@@ -188,11 +186,9 @@ function TaskDetails() {
 
           <Link
             to="/projects"
-            className="mt-4 inline-block"
+            className="button-secondary mt-4"
           >
-            <Button type="button">
-              Back to Projects
-            </Button>
+            Back to Projects
           </Link>
         </Card>
       </div>
@@ -200,7 +196,7 @@ function TaskDetails() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto max-w-6xl">
       <PageTitle
         title={task.title}
         description="View task details."
@@ -209,64 +205,62 @@ function TaskDetails() {
       <Card>
         <div className="space-y-7">
           <div>
-            <h2 className="text-sm font-medium text-gray-400">
+            <h2 className="text-sm font-medium text-secondary">
               Description
             </h2>
 
-            <p className="mt-2 text-sm leading-7 text-gray-300">
+            <p className="mt-2 text-sm leading-7 text-ink">
               {task.description || 'No description provided.'}
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-gray-800/80 bg-gray-950 p-4">
-              <h2 className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            <div className="rounded-xl border border-line bg-canvas p-4">
+              <h2 className="text-xs font-medium uppercase tracking-wide text-muted">
                 Status
               </h2>
 
-              <p className="mt-2 capitalize text-gray-200">
+              <p className={`mt-2 inline-flex rounded-md px-2 py-1 text-sm font-medium capitalize ${task.status === 'completed' ? 'bg-success-soft text-success' : task.status === 'in-progress' ? 'bg-brand-soft text-brand' : 'bg-subtle text-secondary'}`}>
                 {task.status}
               </p>
             </div>
 
-            <div className="rounded-xl border border-gray-800/80 bg-gray-950 p-4">
-              <h2 className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            <div className="rounded-xl border border-line bg-canvas p-4">
+              <h2 className="text-xs font-medium uppercase tracking-wide text-muted">
                 Priority
               </h2>
 
-              <p className="mt-2 capitalize text-gray-200">
+              <p className={`mt-2 inline-flex rounded-md px-2 py-1 text-sm font-medium capitalize ${task.priority === 'high' ? 'bg-warning-soft text-warning' : 'bg-subtle text-secondary'}`}>
                 {task.priority}
               </p>
             </div>
 
-            <div className="rounded-xl border border-gray-800/80 bg-gray-950 p-4">
-              <h2 className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            <div className="rounded-xl border border-line bg-canvas p-4">
+              <h2 className="text-xs font-medium uppercase tracking-wide text-muted">
                 Due Date
               </h2>
 
-              <p className="mt-2 text-gray-200">
+              <p className="mt-2 text-ink">
                 {task.dueDate
                   ? new Date(task.dueDate).toLocaleDateString()
                   : 'No due date'}
               </p>
             </div>
 
-            <div className="rounded-xl border border-gray-800/80 bg-gray-950 p-4">
-              <h2 className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            <div className="rounded-xl border border-line bg-canvas p-4">
+              <h2 className="text-xs font-medium uppercase tracking-wide text-muted">
                 Assigned To
               </h2>
 
-              <p className="mt-2 text-gray-200">
+              <p className="mt-2 break-all font-mono text-sm text-ink">
                 {task.assignedTo || 'Not assigned'}
               </p>
             </div>
           </div>
 
           <div className="flex gap-3">
-            <Link to={`/projects/${task.project}`}>
-              <Button type="button">
-                Back to Project
-              </Button>
+            <Link to={`/projects/${task.project}`} className="button-secondary">
+              Back to Project
             </Link>
           </div>
         </div>
@@ -275,16 +269,16 @@ function TaskDetails() {
       <Card className="mt-5">
         <div className="mb-5 flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-semibold text-gray-100">
+            <h2 className="text-xl font-semibold text-ink">
               Comments
             </h2>
 
-            <p className="mt-1 text-sm text-gray-400">
+            <p className="mt-1 text-sm text-secondary">
               Discuss this task with your team.
             </p>
           </div>
 
-          <span className="shrink-0 rounded-full bg-gray-800 px-3 py-1 text-xs font-medium text-gray-400">
+          <span className="shrink-0 rounded-full bg-subtle px-3 py-1 text-xs font-medium text-secondary">
             {comments.length}{' '}
             {comments.length === 1 ? 'comment' : 'comments'}
           </span>
@@ -296,7 +290,7 @@ function TaskDetails() {
         >
           <label
             htmlFor="comment"
-            className="mb-2 block text-sm font-medium text-gray-300"
+            className="mb-2 block text-sm font-medium text-ink"
           >
             Add a comment
           </label>
@@ -309,7 +303,7 @@ function TaskDetails() {
             }
             placeholder="Write a comment..."
             rows={3}
-            className="w-full resize-none rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-100 outline-none placeholder:text-gray-600 transition-all duration-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+            className="field resize-y"
           />
 
           <div className="mt-3 flex justify-end">
@@ -318,7 +312,7 @@ function TaskDetails() {
               disabled={
                 commentSubmitting || !commentContent.trim()
               }
-              className="rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-indigo-400 active:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="button-primary"
             >
               {commentSubmitting ? 'Adding...' : 'Add Comment'}
             </button>
@@ -326,15 +320,15 @@ function TaskDetails() {
         </form>
 
         {commentError && (
-          <div className="mb-4 rounded-lg border border-red-900/50 bg-red-950/40 p-3">
-            <p className="text-sm text-red-300">
+          <div className="mb-4 rounded-lg border border-error-line bg-error-soft p-3">
+            <p className="text-sm text-error">
               {commentError}
             </p>
 
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-2 text-sm font-medium text-red-400 underline transition-colors hover:text-red-300"
+              className="mt-2 text-sm font-medium text-error underline transition-colors hover:text-error"
             >
               Try again
             </button>
@@ -342,16 +336,14 @@ function TaskDetails() {
         )}
 
         {commentsLoading ? (
-          <p className="text-sm text-gray-500">
-            Loading comments...
-          </p>
+          <Skeleton label="Loading comments..." rows={3} />
         ) : comments.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-gray-800 p-8 text-center">
-            <p className="text-sm font-medium text-gray-400">
+          <div className="rounded-lg border border-dashed border-line p-8 text-center">
+            <p className="text-sm font-medium text-secondary">
               No comments yet.
             </p>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted">
               Start the conversation about this task.
             </p>
           </div>
@@ -360,15 +352,15 @@ function TaskDetails() {
             {comments.map((comment) => (
               <div
                 key={comment._id}
-                className="rounded-xl border border-gray-800/80 bg-gray-950 p-4 transition-colors hover:border-gray-700"
+                className="rounded-xl border border-line bg-canvas p-4 transition-colors hover:border-muted"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-gray-200">
+                    <p className="text-sm font-medium text-ink">
                       {comment.author.name}
                     </p>
 
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-muted">
                       {new Date(
                         comment.createdAt,
                       ).toLocaleString()}
@@ -384,7 +376,7 @@ function TaskDetails() {
                       onClick={() =>
                         handleDeleteComment(comment._id)
                       }
-                      className="shrink-0 text-xs font-medium text-red-400 transition-colors hover:text-red-300 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                      className="shrink-0 text-xs font-medium text-error transition-colors hover:text-error-hover hover:underline disabled:cursor-not-allowed"
                     >
                       {deletingCommentId === comment._id
                         ? 'Deleting...'
@@ -393,7 +385,7 @@ function TaskDetails() {
                   )}
                 </div>
 
-                <p className="mt-3 text-sm leading-6 text-gray-400">
+                <p className="mt-3 text-sm leading-6 text-secondary">
                   {comment.content}
                 </p>
               </div>

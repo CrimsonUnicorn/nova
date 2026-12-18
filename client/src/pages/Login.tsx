@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import Brand from '../components/Brand'
+import ThemeToggle from '../components/ThemeToggle'
+import Skeleton from '../components/Skeleton'
+import { Link, Navigate } from 'react-router-dom'
 
 import { loginUser } from '../services/authService'
 import { useAuth } from '../context/AuthContext'
 
 function Login() {
-  const navigate = useNavigate()
-  const { login } = useAuth()
+  const { user, loading: sessionLoading, login } = useAuth()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -36,8 +38,6 @@ function Login() {
       const data = await loginUser(trimmedEmail, password)
 
       login(data.user, data.token)
-
-      navigate('/dashboard')
     } catch (error) {
       if (error instanceof Error) {
         setError(error.message)
@@ -49,92 +49,108 @@ function Login() {
     }
   }
 
+  if (sessionLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
+        <Skeleton label="Loading workspace..." className="w-64" rows={3} />
+      </div>
+    )
+  }
+
+  if (user) {
+    return <Navigate to="/dashboard" replace />
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-md rounded-xl border border-gray-800/80 bg-gray-900/80 p-8 shadow-sm">
-        <div className="mb-8">
-          <p className="text-sm font-semibold tracking-wide text-indigo-400">
-            NOVA
-          </p>
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
+        <Brand />
+        <ThemeToggle />
+      </header>
+      <main className="flex flex-1 items-center justify-center px-4 py-8 sm:py-12">
+        <div className="w-full max-w-md rounded-xl border border-line bg-surface p-6 sm:p-8">
+          <div className="mb-8">
+            <h1 className="text-3xl font-semibold tracking-tight text-ink">
+              Welcome back
+            </h1>
 
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight text-gray-100">
-            Welcome back
-          </h1>
+            <p className="mt-2 text-sm leading-6 text-secondary">
+              Login to continue to your workspace.
+            </p>
+          </div>
 
-          <p className="mt-2 text-sm leading-6 text-gray-400">
-            Login to continue to your workspace.
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-5"
+          >
+            <div>
+              <label
+                htmlFor="email"
+                className="mb-2 block text-sm font-medium text-ink"
+              >
+                Email
+              </label>
+
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+                className="field"
+                placeholder="you@example.com"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="password"
+                className="mb-2 block text-sm font-medium text-ink"
+              >
+                Password
+              </label>
+
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                className="field"
+                placeholder="Your password"
+              />
+            </div>
+
+            {error && (
+              <div className="rounded-lg border border-error-line bg-error-soft p-3">
+                <p className="text-sm text-error">
+                  {error}
+                </p>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="button-primary w-full"
+            >
+              {loading ? 'Logging in...' : 'Login'}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-secondary">
+            Don't have an account?{' '}
+            <Link
+              to="/register"
+              className="font-medium text-brand transition-colors hover:text-brand-hover"
+            >
+              Create an account
+            </Link>
           </p>
         </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-5"
-        >
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-2 block text-sm font-medium text-gray-300"
-            >
-              Email
-            </label>
-
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-              className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-100 outline-none placeholder:text-gray-600 transition-all duration-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-2 block text-sm font-medium text-gray-300"
-            >
-              Password
-            </label>
-
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-gray-100 outline-none placeholder:text-gray-600 transition-all duration-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-              placeholder="Your password"
-            />
-          </div>
-
-          {error && (
-            <div className="rounded-lg border border-red-900/50 bg-red-950/40 p-3">
-              <p className="text-sm text-red-300">
-                {error}
-              </p>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-indigo-400 active:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {loading ? 'Logging in...' : 'Login'}
-          </button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-gray-400">
-          Don't have an account?{' '}
-          <Link
-            to="/register"
-            className="font-medium text-indigo-400 transition-colors hover:text-indigo-300"
-          >
-            Create an account
-          </Link>
-        </p>
-      </div>
+      </main>
     </div>
   )
 }

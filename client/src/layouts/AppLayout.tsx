@@ -1,6 +1,9 @@
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import Sidebar from '../components/Sidebar'
+import WorkspaceNav from '../components/Sidebar'
+import Brand from '../components/Brand'
+import ThemeToggle from '../components/ThemeToggle'
+import Button from '../components/Button'
 
 function AppLayout() {
   const navigate = useNavigate()
@@ -12,45 +15,34 @@ function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-gray-100">
-      <header className="border-b border-gray-800/80 bg-gray-950">
-        <div className="flex h-16 items-center justify-between px-4 md:px-6">
-          <div className="md:hidden">
-            <h1 className="text-lg font-bold tracking-tight text-gray-100">
-              NOVA
-            </h1>
-          </div>
+    <div className="min-h-screen bg-canvas text-ink">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6 md:min-h-16 md:flex-nowrap">
+          <Link to="/dashboard" aria-label="NOVA dashboard">
+            <Brand />
+          </Link>
 
-          <div className="ml-auto flex items-center gap-3">
+          <WorkspaceNav />
+
+          <div className="flex min-w-0 items-center gap-2">
             {user && (
-              <div className="hidden text-right sm:block">
-                <p className="text-sm font-medium text-gray-200">
-                  {user.name}
-                </p>
-
-                <p className="text-xs text-gray-500">
-                  Team Member
-                </p>
-              </div>
+              <Link to="/profile" className="hidden min-w-0 items-center gap-2 text-sm font-medium text-secondary hover:text-ink sm:flex">
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand">
+                  {user.name.charAt(0).toUpperCase()}
+                </span>
+                <span className="hidden max-w-32 truncate lg:inline">{user.name}</span>
+              </Link>
             )}
 
-            <button
-              onClick={handleLogout}
-              className="rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm font-medium text-gray-300 transition-all duration-200 hover:border-gray-600 hover:bg-gray-800 hover:text-gray-100 active:bg-gray-700"
-            >
-              Logout
-            </button>
+            <ThemeToggle />
+            <Button type="button" variant="secondary" onClick={handleLogout}>Logout</Button>
           </div>
         </div>
       </header>
 
-      <div className="flex min-h-[calc(100vh-4rem)]">
-        <Sidebar />
-
-        <main className="min-w-0 flex-1 bg-slate-950 px-4 py-6 md:px-8 md:py-8">
-          <Outlet />
-        </main>
-      </div>
+      <main className="mx-auto min-w-0 max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+        <Outlet />
+      </main>
     </div>
   )
 }
